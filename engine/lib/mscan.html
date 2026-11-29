@@ -53,19 +53,19 @@ function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 function hist(c,r){var h=$("hist"),d=document.createElement("div"),k=r.status==="added"?"g":(r.status==="notfound"||r.status==="error"?"e":"a");
   var t=new Date(),z=function(n){return(n<10?"0":"")+n};
   d.innerHTML="<span><b></b> <span class='"+k+"'></span></span><span>"+z(t.getHours())+":"+z(t.getMinutes())+":"+z(t.getSeconds())+"</span>";
-  d.querySelector("b").textContent=r.name||c;d.querySelector("span span").textContent=r.status==="added"?"added":(r.status==="notfound"?"not registered":(r.status||""));
+  d.querySelector("b").textContent=r.name||c;d.querySelector("span span").textContent=r.status==="added"?"added":(r.status==="notfound"?"not registered":(r.status==="exists"?"already in bill":(r.status||"")));
   h.insertBefore(d,h.firstChild);while(h.children.length>12)h.removeChild(h.lastChild)}
 function show(c,r){
   var res=$("res"),st=r.status,cls=st==="added"?"ok":(st==="notfound"||st==="error"?"bad":"warn");
   res.className=cls;
-  $("rs").textContent=st==="added"?"Added to bill":st==="notfound"?"Barcode not registered":st==="nostock"?"Out of stock":st==="limit"?"Stock limit reached":st==="busy"?"Computer is busy":st==="info"?"Medicine found":st==="warn"?"Added with warning":"Problem";
+  $("rs").textContent=st==="added"?"Added to bill":st==="notfound"?"Barcode not registered":st==="nostock"?"Out of stock":st==="limit"?"Stock limit reached":st==="busy"?"Computer is busy":st==="exists"?"Already in bill":st==="info"?"Medicine found":st==="warn"?"Added with warning":"Problem";
   $("rn").textContent=r.name||c;
   var d=[];if(r.message)d.push(r.message);if(r.price)d.push("Price: Rs "+r.price);if(r.stock!==undefined&&r.stock!==null&&r.stock!=="")d.push("Stock: "+r.stock);if(r.inBill)d.push("In bill: "+r.inBill);
   $("rd").innerHTML="";d.forEach(function(x){var e=document.createElement("div");e.textContent=x;$("rd").appendChild(e)});
-  $("more").style.display=(st==="added"||st==="warn")?"block":"none";
+  $("more").style.display=(st==="added"||st==="warn"||st==="exists")?"block":"none";
   hist(c,r);
   if(st==="added"){beep(1);vib(60)}else{beep(0);vib([120,60,120])}}
-function send(c,force){
+function send(c,force,more){
   c=String(c||"").trim();if(!c||busy)return;
   var now=Date.now();if(!force&&c===last.c&&now-last.t<1800){last.t=now;return}
   last={c:c,t:now};lastSent=c;busy=true;
@@ -75,12 +75,12 @@ function send(c,force){
     if(x.status===401){conn("Wrong code","bad");show(c,{status:"error",message:"Pairing code is not valid. Scan the QR code on the computer again."});return}
     conn("Connected","ok");show(c,r)};
   x.onerror=x.ontimeout=function(){busy=false;conn("No connection","bad");show(c,{status:"error",message:"Cannot reach the computer. Check the Wi-Fi and that MEGA ERP is open."})};
-  x.send(JSON.stringify({c:CODE,b:c}))}
+  x.send(JSON.stringify({c:CODE,b:c,m:more?1:0}))}
 function ping(){var x=new XMLHttpRequest();x.open("GET","/ping?c="+encodeURIComponent(CODE));x.timeout=5000;
   x.onload=function(){if(x.status===200)conn("Connected","ok");else if(x.status===401)conn("Wrong code","bad");else conn("Error "+x.status,"bad")};
   x.onerror=x.ontimeout=function(){conn("No connection","bad")};x.send()}
 $("mf").onsubmit=function(e){e.preventDefault();var v=$("mi").value;$("mi").value="";send(v,true)};
-$("more").onclick=function(){if(lastSent)send(lastSent,true)};
+$("more").onclick=function(){if(lastSent)send(lastSent,true,true)};
 $("pause").onclick=function(){paused=!paused;$("pause").textContent=paused?"Resume":"Pause";$("hint").textContent=paused?"Paused":"Point the camera at the barcode"};
 
 /* ---- detection ---- */
