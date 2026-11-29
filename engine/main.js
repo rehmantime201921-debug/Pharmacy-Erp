@@ -130,3 +130,8 @@ d.whenReady().then(()=>{setTimeout(runBackup,20000);setInterval(runBackup,36e5)}
 d.on("before-quit",()=>runBackup());
 })();
 /*V126_BACKUP_END*/
+
+/*V150_MSCAN_BEGIN*/
+/* v150 MOBILE BARCODE SCANNER: receiver for barcodes sent from a phone (Settings > Mobile Scanner). OFF until the owner turns it ON. See lib\mscan.js and lib\mscan_main.js. */
+try{require("./lib/mscan_main")({app:d,ipcMain:l,getWin:()=>t,isReady:()=>x,dataDir:b,fs:u,path:c,execFile:z,execFileSync:V})}catch(e){try{console.error("mscan",e)}catch{}}
+/*V150_MSCAN_END*/
