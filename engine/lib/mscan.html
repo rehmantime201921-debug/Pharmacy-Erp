@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f5c4d">
+<title>MEGA ERP Scanner</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#0b1f1b;color:#fff;font-family:Segoe UI,Roboto,Arial,sans-serif;min-height:100%}
+#top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#0f5c4d;font-size:15px}
+#conn{font-size:12px;padding:3px 10px;border-radius:12px;background:#555}
+#conn.ok{background:#1b8f4a}#conn.bad{background:#b00020}
+#cam{position:relative;background:#000;aspect-ratio:4/3;max-height:52vh;width:100%;overflow:hidden}
+#v{width:100%;height:100%;object-fit:cover}
+#fr{position:absolute;left:10%;right:10%;top:28%;bottom:28%;border:2px solid rgba(255,255,255,.85);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+#fr:after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:#ff3b3b;opacity:.85}
+#hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:13px;color:#ddd;text-shadow:0 1px 2px #000}
+#btns{display:flex;gap:8px;padding:10px 12px}
+button{font:inherit;border:0;border-radius:10px;padding:12px;background:#1d3b35;color:#fff}
+#btns button{flex:1}
+button:active{filter:brightness(1.3)}
+#res{margin:0 12px;padding:14px;border-radius:14px;background:#22302d;min-height:104px}
+#res.ok{background:#14753b}#res.warn{background:#a86a00}#res.bad{background:#a3162b}
+#rs{font-size:13px;letter-spacing:.5px;opacity:.9;text-transform:uppercase}
+#rn{font-size:21px;font-weight:700;margin:4px 0;word-break:break-word}
+#rd{font-size:15px;line-height:1.45;word-break:break-word}
+#more{margin-top:10px;width:100%;background:rgba(255,255,255,.2);display:none}
+#mf{display:flex;gap:8px;padding:12px}
+#mi{flex:1;font:inherit;padding:12px;border-radius:10px;border:1px solid #2c4a43;background:#0f2824;color:#fff;min-width:0}
+#hist{padding:0 12px 24px;font-size:13px;color:#b9cdc8}
+#hist div{padding:6px 0;border-bottom:1px solid #1d3b35;display:flex;justify-content:space-between;gap:8px}
+#hist b{color:#fff;font-weight:600}
+.e{color:#ff8a8a}.g{color:#8fe3ae}.a{color:#ffd27a}
+#msg{margin:10px 12px 0;padding:10px 12px;border-radius:10px;background:#5b3b00;font-size:14px;display:none;line-height:1.4}
+#msg a{color:#fff;font-weight:700}
+</style></head><body>
+<div id="top"><b>MEGA ERP Scanner</b><span id="conn">Connecting...</span></div>
+<div id="msg"></div>
+<div id="cam"><video id="v" playsinline muted autoplay></video><div id="fr"></div><div id="hint">Point the camera at the barcode</div></div>
+<div id="btns"><button id="torch" style="display:none">Light</button><button id="flip" style="display:none">Switch camera</button><button id="pause">Pause</button></div>
+<div id="res"><div id="rs">Ready</div><div id="rn">Scan a barcode</div><div id="rd">The medicine is added to the bill on the computer automatically.</div><button id="more">Add one more</button></div>
+<form id="mf" autocomplete="off"><input id="mi" inputmode="numeric" placeholder="Or type the barcode here"><button type="submit">Send</button></form>
+<div id="hist"></div>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var CODE="";
+try{var qs=new URLSearchParams(location.search);if(qs.get("c")){CODE=qs.get("c");localStorage.setItem("mega_sc",CODE);history.replaceState(null,"",location.pathname)}else CODE=localStorage.getItem("mega_sc")||""}catch(e){}
+var video=$("v"),stream=null,track=null,paused=false,busy=false,last={c:"",t:0},lastSent="",devs=[],devIx=-1,detector=null,zx=null,wake=null;
+function msg(h){var m=$("msg");if(!h){m.style.display="none";return}m.innerHTML=h;m.style.display="block"}
+function conn(t,c){var e=$("conn");e.textContent=t;e.className=c||""}
+function beep(ok){try{var A=window.AudioContext||window.webkitAudioContext,a=new A(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=ok?1100:300;g.gain.value=.15;o.start();setTimeout(function(){o.stop();a.close()},ok?110:380)}catch(e){}}
+function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function hist(c,r){var h=$("hist"),d=document.createElement("div"),k=r.status==="added"?"g":(r.status==="notfound"||r.status==="error"?"e":"a");
+  var t=new Date(),z=function(n){return(n<10?"0":"")+n};
+  d.innerHTML="<span><b></b> <span class='"+k+"'></span></span><span>"+z(t.getHours())+":"+z(t.getMinutes())+":"+z(t.getSeconds())+"</span>";
+  d.querySelector("b").textContent=r.name||c;d.querySelector("span span").textContent=r.status==="added"?"added":(r.status==="notfound"?"not registered":(r.status||""));
+  h.insertBefore(d,h.firstChild);while(h.children.length>12)h.removeChild(h.lastChild)}
+function show(c,r){
+  var res=$("res"),st=r.status,cls=st==="added"?"ok":(st==="notfound"||st==="error"?"bad":"warn");
+  res.className=cls;
+  $("rs").textContent=st==="added"?"Added to bill":st==="notfound"?"Barcode not registered":st==="nostock"?"Out of stock":st==="limit"?"Stock limit reached":st==="busy"?"Computer is busy":st==="info"?"Medicine found":st==="warn"?"Added with warning":"Problem";
+  $("rn").textContent=r.name||c;
+  var d=[];if(r.message)d.push(r.message);if(r.price)d.push("Price: Rs "+r.price);if(r.stock!==undefined&&r.stock!==null&&r.stock!=="")d.push("Stock: "+r.stock);if(r.inBill)d.push("In bill: "+r.inBill);
+  $("rd").innerHTML="";d.forEach(function(x){var e=document.createElement("div");e.textContent=x;$("rd").appendChild(e)});
+  $("more").style.display=(st==="added"||st==="warn")?"block":"none";
+  hist(c,r);
+  if(st==="added"){beep(1);vib(60)}else{beep(0);vib([120,60,120])}}
+function send(c,force){
+  c=String(c||"").trim();if(!c||busy)return;
+  var now=Date.now();if(!force&&c===last.c&&now-last.t<1800){last.t=now;return}
+  last={c:c,t:now};lastSent=c;busy=true;
+  $("rs").textContent="Sending...";
+  var x=new XMLHttpRequest();x.open("POST","/scan");x.timeout=12000;x.setRequestHeader("Content-Type","application/json");
+  x.onload=function(){busy=false;last.t=Date.now();var r={};try{r=JSON.parse(x.responseText)}catch(e){}
+    if(x.status===401){conn("Wrong code","bad");show(c,{status:"error",message:"Pairing code is not valid. Scan the QR code on the computer again."});return}
+    conn("Connected","ok");show(c,r)};
+  x.onerror=x.ontimeout=function(){busy=false;conn("No connection","bad");show(c,{status:"error",message:"Cannot reach the computer. Check the Wi-Fi and that MEGA ERP is open."})};
+  x.send(JSON.stringify({c:CODE,b:c}))}
+function ping(){var x=new XMLHttpRequest();x.open("GET","/ping?c="+encodeURIComponent(CODE));x.timeout=5000;
+  x.onload=function(){if(x.status===200)conn("Connected","ok");else if(x.status===401)conn("Wrong code","bad");else conn("Error "+x.status,"bad")};
+  x.onerror=x.ontimeout=function(){conn("No connection","bad")};x.send()}
+$("mf").onsubmit=function(e){e.preventDefault();var v=$("mi").value;$("mi").value="";send(v,true)};
+$("more").onclick=function(){if(lastSent)send(lastSent,true)};
+$("pause").onclick=function(){paused=!paused;$("pause").textContent=paused?"Resume":"Pause";$("hint").textContent=paused?"Paused":"Point the camera at the barcode"};
+
+/* ---- detection ---- */
+var FMT=["ean_13","ean_8","upc_a","upc_e","code_128","code_39","code_93","itf","codabar","qr_code","data_matrix"];
+function initDetect(cb){
+  if(window.BarcodeDetector){
+    var go=function(f){try{detector=new BarcodeDetector({formats:f});cb()}catch(e){loadZx(cb)}};
+    if(BarcodeDetector.getSupportedFormats)BarcodeDetector.getSupportedFormats().then(function(s){var f=FMT.filter(function(x){return s.indexOf(x)>=0});if(f.length)go(f);else loadZx(cb)}).catch(function(){go(FMT)});else go(FMT);
+  }else loadZx(cb)}
+function loadZx(cb){
+  var s=document.createElement("script");s.src="/z.js";
+  s.onload=function(){try{var Z=window.ZXing,h=new Map();
+    h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E,Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.CODE_39,Z.BarcodeFormat.CODE_93,Z.BarcodeFormat.ITF,Z.BarcodeFormat.CODABAR,Z.BarcodeFormat.QR_CODE,Z.BarcodeFormat.DATA_MATRIX]);
+    h.set(Z.DecodeHintType.TRY_HARDER,true);var r=new Z.MultiFormatReader();r.setHints(h);zx={Z:Z,r:r,cv:document.createElement("canvas")};cb()}catch(e){msg("Barcode reader could not start. Type the barcode below.");cb()}};
+  s.onerror=function(){msg("Barcode reader could not load. Type the barcode below.");cb()};
+  document.head.appendChild(s)}
+var tick=0;
+function loop(){
+  setTimeout(function(){requestAnimationFrame(loop)},detector?110:170);
+  if(paused||busy||!stream||video.readyState<2||!video.videoWidth)return;
+  if(detector){detector.detect(video).then(function(b){if(b&&b.length&&b[0].rawValue)send(b[0].rawValue)}).catch(function(){})}
+  else if(zx){try{
+    var w=video.videoWidth,h=video.videoHeight,cw=Math.min(w,960),ch=Math.round(h*cw/w),cv=zx.cv;cv.width=cw;cv.height=ch;
+    cv.getContext("2d",{willReadFrequently:true}).drawImage(video,0,0,cw,ch);
+    var src=new zx.Z.HTMLCanvasElementLuminanceSource(cv),bm=new zx.Z.BinaryBitmap(new zx.Z.HybridBinarizer(src));
+    var r=zx.r.decode(bm);if(r&&r.getText())send(r.getText())}catch(e){}}}
+
+/* ---- camera ---- */
+function stopCam(){if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null;track=null}}
+function startCam(){
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    var u="https://"+location.host+"/";
+    msg(location.protocol==="http:"?"The camera needs the secure link. <a href='"+u+"'>Open the secure page</a> (your phone shows a security warning once: tap <b>Advanced</b> then <b>Proceed</b>). You can still type a barcode below.":"This browser cannot use the camera here. Use Chrome on Android, or type the barcode below.");
+    $("cam").style.display="none";return}
+  stopCam();
+  var vc={width:{ideal:1280},height:{ideal:720}};
+  if(devIx>=0&&devs[devIx])vc.deviceId={exact:devs[devIx].deviceId};else vc.facingMode={ideal:"environment"};
+  navigator.mediaDevices.getUserMedia({video:vc,audio:false}).then(function(s){
+    stream=s;track=s.getVideoTracks()[0];video.srcObject=s;video.play&&video.play().catch(function(){});msg("");
+    try{var cap=track.getCapabilities&&track.getCapabilities();$("torch").style.display=cap&&cap.torch?"block":"none"}catch(e){}
+    navigator.mediaDevices.enumerateDevices().then(function(l){devs=l.filter(function(d){return d.kind==="videoinput"});$("flip").style.display=devs.length>1?"block":"none"}).catch(function(){});
+    try{navigator.wakeLock&&navigator.wakeLock.request("screen").then(function(w){wake=w}).catch(function(){})}catch(e){}
+  }).catch(function(e){msg("Camera is not allowed or not available ("+(e&&e.name||"error")+"). Allow the camera for this page, or type the barcode below.")})}
+var tOn=false;
+$("torch").onclick=function(){if(!track)return;tOn=!tOn;track.applyConstraints({advanced:[{torch:tOn}]}).catch(function(){tOn=false})};
+$("flip").onclick=function(){if(devs.length<2)return;var cur=-1;try{var id=track&&track.getSettings().deviceId;devs.forEach(function(d,i){if(d.deviceId===id)cur=i})}catch(e){}devIx=(cur+1)%devs.length;startCam()};
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&!stream&&window.isSecureContext)startCam()});
+
+if(!CODE){conn("No code","bad");msg("This page needs the pairing code. Scan the QR code shown in MEGA ERP (Settings > Mobile Scanner) with your phone camera.")}
+else{ping();setInterval(ping,5000)}
+initDetect(function(){startCam();loop()});
+})();
+</script></body></html>
