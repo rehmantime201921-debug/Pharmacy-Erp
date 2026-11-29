@@ -133,5 +133,5 @@ d.on("before-quit",()=>runBackup());
 
 /*V150_MSCAN_BEGIN*/
 /* v150 MOBILE BARCODE SCANNER: receiver for barcodes sent from a phone (Settings > Mobile Scanner). OFF until the owner turns it ON. See lib\mscan.js and lib\mscan_main.js. */
-try{require("./lib/mscan_main")({app:d,ipcMain:l,getWin:()=>t,isReady:()=>x,dataDir:b,fs:u,path:c,execFile:z,execFileSync:V})}catch(e){try{console.error("mscan",e)}catch{}}
+try{require("./lib/mscan_main")({app:d,ipcMain:l,getWin:()=>t,isReady:()=>{try{return !!(t&&!t.isDestroyed()&&!t.webContents.isLoadingMainFrame())}catch{return !1}},dataDir:b,fs:u,path:c,execFile:z,execFileSync:V})}catch(e){try{console.error("mscan",e)}catch{}}
 /*V150_MSCAN_END*/
