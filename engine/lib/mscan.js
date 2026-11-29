@@ -126,7 +126,7 @@ function create(opts) {
       let bc = (bj && (bj.b != null ? bj.b : bj.barcode)) || u.searchParams.get("b") || u.searchParams.get("barcode") || bt;
       bc = cleanCode(bc);
       if (!bc) return json(res, 400, { ok: false, status: "error", message: "No barcode received." });
-      Promise.resolve(opts.onScan(bc, { ip: ip, secure: !!req.socket.encrypted })).then(r => json(res, 200, Object.assign({ ok: true, code: bc }, r || {})))
+      Promise.resolve(opts.onScan(bc, { ip: ip, secure: !!req.socket.encrypted, more: !!(bj && bj.m) })).then(r => json(res, 200, Object.assign({ ok: true, code: bc }, r || {})))
         .catch(e => json(res, 200, { ok: false, code: bc, status: "error", message: String(e && e.message || e) }));
     });
   }
