@@ -135,3 +135,8 @@ d.on("before-quit",()=>runBackup());
 /* v150 MOBILE BARCODE SCANNER: receiver for barcodes sent from a phone (Settings > Mobile Scanner). OFF until the owner turns it ON. See lib\mscan.js and lib\mscan_main.js. */
 try{require("./lib/mscan_main")({app:d,ipcMain:l,getWin:()=>t,isReady:()=>{try{return !!(t&&!t.isDestroyed()&&!t.webContents.isLoadingMainFrame())}catch{return !1}},dataDir:b,fs:u,path:c,execFile:z,execFileSync:V})}catch(e){try{console.error("mscan",e)}catch{}}
 /*V150_MSCAN_END*/
+
+/*V156_OWNERCONN_BEGIN*/
+/* v156 CONNECT MOBILE APP: QR code for the MEGA ERP Owner phone app (Settings > Connect Mobile App). See lib\owner_connect.js. */
+try{require("./lib/owner_connect")({ipcMain:l,getWin:()=>t,getCfg:()=>a,getIps:T})}catch(e){try{console.error("ownerconn",e)}catch{}}
+/*V156_OWNERCONN_END*/
