@@ -4,7 +4,7 @@
    and returns the page's answer (medicine name, price, stock, added / not registered) to the phone. */
 module.exports = function (env) {
   const { app, ipcMain, getWin, isReady, dataDir, fs, path, execFile, execFileSync } = env;
-  const RULE = "MEGA ERP Mobile Scanner";
+  const RULE = "MEGA ERP Mobile Scanner USB";
   let mgr = null, seq = 0;
   const pend = new Map();
 
@@ -43,7 +43,7 @@ module.exports = function (env) {
         have = new RegExp("(LocalPort|Local Port)\\s*:\\s*" + port + "\\b", "i").test(out);
       } catch (e) { have = false }
       if (have) return;
-      const cmd = 'netsh advfirewall firewall delete rule name="' + RULE + '" & netsh advfirewall firewall add rule name="' + RULE + '" dir=in action=allow protocol=TCP localport=' + port + " profile=any remoteip=localsubnet";
+      const cmd = 'netsh advfirewall firewall delete rule name="' + RULE + '" & netsh advfirewall firewall add rule name="' + RULE + '" dir=in action=allow protocol=TCP localport=' + port + " profile=any remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16";
       execFile("powershell", ["-NoProfile", "-Command", "Start-Process cmd -Verb RunAs -WindowStyle Hidden -ArgumentList '/c " + cmd.replace(/'/g, "''") + "'"], () => { });
       log("firewall rule requested for port " + port);
     } catch (e) { log("firewall: " + (e && e.message || e)) }
